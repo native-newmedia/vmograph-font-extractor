@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Variable Font Extractor for Fusion</title>
+    <!-- fontkit for proper variable font support -->
+    <script src="./fontkit.js"></script>
+    <style>
+        :root {
+            --bg-dark: #1a1a2e;
+            --bg-card: #16213e;
+            --accent: #e94560;
+            --accent-hover: #ff6b6b;
+            --text: #eaeaea;
+            --text-dim: #a0a0a0;
+            --border: #2a2a4a;
+            --success: #4ade80;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        
+        .container { max-width: 1000px; margin: 0 auto; }
+        
+        h1 { text-align: center; margin-bottom: 0.5rem; font-weight: 300; font-size: 2rem; }
+        
+        .subtitle { text-align: center; color: var(--text-dim); margin-bottom: 2rem; }
+        
+        .card {
+            background: var(--bg-card);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--border);
+        }
+        
+        .card h2 { font-size: 1rem; font-weight: 500; margin-bottom: 1rem; color: var(--accent); }
+        
+        .drop-zone {
+            border: 2px dashed var(--border);
+            border-radius: 8px;
+            padding: 3rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: var(--accent);
+            background: rgba(233, 69, 96, 0.1);
+        }
+        
+        .drop-zone.loaded {
+            border-color: var(--success);
+            background: rgba(74, 222, 128, 0.1);
+        }
+        
+        .font-info {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: rgba(0,0,0,0.2);
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+        
+        .font-info .label { color: var(--text-dim); }
+        .font-info .value { color: var(--accent); margin-left: 0.5rem; }
+        
+        .charset-input {
+            width: 100%;
+            padding: 1rem;
+            font-size: 1rem;
+            font-family: monospace;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            outline: none;
+            margin-bottom: 1rem;
+        }
+        
+        .charset-input:focus { border-color: var(--accent); }
+        
+        .preset-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        
+        .preset-btn {
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+            background: var(--border);
+            border: none;
+            border-radius: 6px;
+            color: var(--text);
+            cursor: pointer;
+        }
+        
+        .preset-btn:hover { background: #3a3a5a; }
+        .preset-btn.active { background: var(--accent); }
+        
+        .axis-section {
+            margin-bottom: 1rem;
+            padding: 1rem;
+            background: rgba(0,0,0,0.2);
+            border-radius: 6px;
+        }
+        
+        .axis-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .axis-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .axis-toggle input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--success);
+        }
+
+        .axis-section.excluded {
+            opacity: 0.4;
+        }
+
+        .axis-section.excluded .master-controls {
+            pointer-events: none;
+        }
+        
+        .axis-name { font-weight: 500; }
+        .axis-range { color: var(--text-dim); font-size: 0.85rem; }
+        
+        .master-controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            margin-top: 0.5rem;
+            flex-wrap: wrap;
+        }
+        
+        .master-controls label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+        }
+        
+        .master-controls input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--accent);
+        }
+        
+        .master-input {
+            width: 120px;
+            padding: 0.5rem;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text);
+            text-align: center;
+        }
+        
+        .preview-section { display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+        
+        .preview-item { flex: 1; min-width: 200px; text-align: center; }
+        
+        .preview-canvas {
+            width: 100%;
+            height: 120px;
+            background: #000;
+            border-radius: 8px;
+            display: block;
+        }
+        
+        .preview-label {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-top: 0.5rem;
+        }
+        
+        .progress-container { margin: 1rem 0; }
+        
+        .progress-bar {
+            height: 8px;
+            background: var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 0.2s ease;
+        }
+        
+        .progress-text { font-size: 0.85rem; color: var(--text-dim); margin-top: 0.5rem; }
+        
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1rem 0; }
+        
+        .stat-item {
+            text-align: center;
+            padding: 1rem;
+            background: rgba(0,0,0,0.2);
+            border-radius: 6px;
+        }
+        
+        .stat-value { font-size: 1.5rem; font-weight: 500; color: var(--accent); }
+        .stat-label { font-size: 0.8rem; color: var(--text-dim); margin-top: 0.25rem; }
+        
+        .button-row { display: flex; gap: 1rem; }
+        
+        button {
+            flex: 1;
+            padding: 1rem 2rem;
+            font-size: 1rem;
+            font-weight: 500;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .btn-primary:disabled { background: var(--border); cursor: not-allowed; }
+        
+        .hidden { display: none; }
+        
+        .debug-box {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: rgba(0,0,0,0.4);
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 0.75rem;
+            color: var(--success);
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Variable Font Extractor</h1>
+        <p class="subtitle">Export full glyph set with variable axes for Fusion's vVariableText fuse</p>
+        
+        <!-- Step 1: Font Upload -->
+        <div class="card">
+            <h2>1. Load Variable Font</h2>
+            <div class="drop-zone" id="dropZone">
+                <p>Drop a variable font here (.ttf, .otf)</p>
+                <p style="font-size: 0.9rem; color: var(--text-dim); margin-top: 0.5rem;">or click to browse</p>
+                <input type="file" id="fontInput" accept=".ttf,.otf" style="display: none;">
+            </div>
+            <div class="font-info hidden" id="fontInfo">
+                <div><span class="label">Font:</span><span class="value" id="fontName"></span></div>
+                <div><span class="label">Axes:</span><span class="value" id="axesInfo"></span></div>
+                <div><span class="label">Glyphs:</span><span class="value" id="glyphCount"></span></div>
+                <div><span class="label">Library:</span><span class="value" id="versionInfo"></span></div>
+            </div>
+        </div>
+        
+        <!-- Step 2: Character Set -->
+        <div class="card">
+            <h2>2. Character Set</h2>
+            <div class="preset-buttons">
+                <button class="preset-btn active" data-preset="standard">Standard</button>
+                <button class="preset-btn" data-preset="uppercase">Uppercase</button>
+                <button class="preset-btn" data-preset="lowercase">Lowercase</button>
+                <button class="preset-btn" data-preset="numbers">Numbers</button>
+            </div>
+            <input type="text" class="charset-input" id="charsetInput" 
+                value="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ">
+            <div style="font-size: 0.85rem; color: var(--text-dim);">
+                Characters: <span id="charCount">0</span>
+            </div>
+        </div>
+        
+        <!-- Step 3: Master Weights -->
+        <div class="card">
+            <h2>3. Variable Axes Masters</h2>
+            <div id="axesControls">
+                <p style="color: var(--text-dim);">Load a variable font to configure axes</p>
+            </div>
+        </div>
+        
+        <!-- Step 4: Preview -->
+        <div class="card">
+            <h2>4. Preview Masters</h2>
+            <div class="preview-section" id="previewSection">
+                <p style="color: var(--text-dim);">Load a font to see preview</p>
+            </div>
+            <div class="debug-box hidden" id="debugBox"></div>
+        </div>
+        
+        <!-- Step 5: Export -->
+        <div class="card">
+            <h2>5. Export</h2>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div class="stat-value" id="statChars">0</div>
+                    <div class="stat-label">Characters</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="statMasters">0</div>
+                    <div class="stat-label">Masters</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="statCommands">0</div>
+                    <div class="stat-label">Est. Commands</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="statSize">0 KB</div>
+                    <div class="stat-label">Est. Size</div>
+                </div>
+            </div>
+            
+            <div class="progress-container hidden" id="progressContainer">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div class="progress-text" id="progressText">Extracting...</div>
+            </div>
+            
+            <div class="button-row">
+                <button class="btn-primary" id="exportBtn" disabled>Export Font JSON</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let currentFont = null;
+        let fontBuffer = null;
+        let fontAxes = [];
+        let selectedMasters = {};
+
+        const charPresets = {
+            standard: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ",
+            uppercase: "ABCDEFGHIJKLMNOPQRSTUVWXYZ ",
+            lowercase: "abcdefghijklmnopqrstuvwxyz ",
+            numbers: "0123456789 "
+        };
+
+        // DOM
+        const dropZone = document.getElementById('dropZone');
+        const fontInput = document.getElementById('fontInput');
+        const fontInfo = document.getElementById('fontInfo');
+        const charsetInput = document.getElementById('charsetInput');
+        const charCount = document.getElementById('charCount');
+        const axesControls = document.getElementById('axesControls');
+        const previewSection = document.getElementById('previewSection');
+        const exportBtn = document.getElementById('exportBtn');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const debugBox = document.getElementById('debugBox');
+
+        // Presets
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                charsetInput.value = charPresets[btn.dataset.preset] || '';
+                updateCharCount();
+                updateStats();
+            });
+        });
+
+        charsetInput.addEventListener('input', updateCharCount);
+
+        function updateCharCount() {
+            charCount.textContent = [...new Set(charsetInput.value.split(''))].length;
+            updateStats();
+        }
+        updateCharCount();
+
+        // Drag/drop
+        dropZone.addEventListener('click', () => fontInput.click());
+        dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files[0]) loadFont(e.dataTransfer.files[0]);
+        });
+        fontInput.addEventListener('change', e => { if (e.target.files[0]) loadFont(e.target.files[0]); });
+
+        // Load font using fontkit
+        async function loadFont(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            fontBuffer = Buffer.from(new Uint8Array(arrayBuffer));
+
+            try {
+                currentFont = fontkit.create(fontBuffer);
+
+                const name = currentFont.fullName || currentFont.familyName || file.name;
+                document.getElementById('fontName').textContent = name;
+                document.getElementById('glyphCount').textContent = currentFont.numGlyphs;
+                document.getElementById('versionInfo').textContent = 'fontkit';
+
+                fontAxes = [];
+                selectedMasters = {};
+
+                let debugText = `Font loaded: ${name}\n`;
+                debugText += `unitsPerEm: ${currentFont.unitsPerEm}\n`;
+                debugText += `numGlyphs: ${currentFont.numGlyphs}\n`;
+
+                // Check for variable font axes
+                if (currentFont.variationAxes && Object.keys(currentFont.variationAxes).length > 0) {
+                    for (const [tag, axis] of Object.entries(currentFont.variationAxes)) {
+                        fontAxes.push({
+                            tag: tag,
+                            name: axis.name || getAxisName(tag),
+                            minValue: axis.min,
+                            maxValue: axis.max,
+                            defaultValue: axis.default
+                        });
+                    }
+
+                    debugText += `\nVariable font detected!\n`;
+                    debugText += `Axes found: ${fontAxes.length}\n`;
+                    fontAxes.forEach(a => {
+                        debugText += `  ${a.tag}: ${a.minValue} - ${a.maxValue} (default: ${a.defaultValue})\n`;
+                    });
+
+                    let axesStr = fontAxes.map(a => `${a.name} (${a.minValue}-${a.maxValue})`).join(', ');
+                    document.getElementById('axesInfo').textContent = axesStr;
+
+                    // Test getVariation
+                    if (typeof currentFont.getVariation === 'function') {
+                        try {
+                            const testAxis = fontAxes[0];
+                            const testVar = currentFont.getVariation({ [testAxis.tag]: testAxis.minValue });
+                            debugText += `getVariation() test: ${testVar ? 'OK' : 'null'}\n`;
+                        } catch (e) {
+                            debugText += `getVariation() error: ${e.message}\n`;
+                        }
+                    }
+
+                    // Build axis controls UI
+                    let html = '';
+                    fontAxes.forEach(axis => {
+                        const tag = axis.tag;
+                        selectedMasters[tag] = [axis.minValue, axis.maxValue];
+
+                        // Use the actual max value for the label and checkbox
+                        let maxValLabel = axis.maxValue;
+                        html += `
+                            <div class="axis-section" id="axisSection_${tag}">
+                                <div class="axis-header">
+                                    <label class="axis-toggle">
+                                        <input type="checkbox" checked class="axis-include" data-axis="${tag}">
+                                        <span class="axis-name">${axis.name}</span>
+                                    </label>
+                                    <span class="axis-range">${axis.minValue} – ${axis.maxValue} (default: ${axis.defaultValue})</span>
+                                </div>
+                                <div class="master-controls">
+                                    <label><input type="checkbox" checked data-axis="${tag}" data-value="${axis.minValue}"> Min (${axis.minValue})</label>
+                                    <label><input type="checkbox" data-axis="${tag}" data-value="${axis.defaultValue}"> Default (${axis.defaultValue})</label>
+                                    <label><input type="checkbox" checked data-axis="${tag}" data-value="${maxValLabel}"> Max (${maxValLabel})</label>
+                                    <span style="margin-left:1rem; color:var(--text-dim)">Custom:</span>
+                                    <input type="text" class="master-input" id="custom_${tag}" placeholder="300,500">
+                                </div>
+                            </div>
+                        `;
+                    });
+                    axesControls.innerHTML = html;
+
+                    // Events
+                    document.querySelectorAll('.axis-include').forEach(cb => {
+                        cb.addEventListener('change', (e) => {
+                            const section = document.getElementById(`axisSection_${e.target.dataset.axis}`);
+                            section.classList.toggle('excluded', !e.target.checked);
+                            updateMasters();
+                        });
+                    });
+                    document.querySelectorAll('.master-controls input[type="checkbox"]').forEach(cb => {
+                        cb.addEventListener('change', updateMasters);
+                    });
+                    fontAxes.forEach(axis => {
+                        document.getElementById(`custom_${axis.tag}`)?.addEventListener('input', updateMasters);
+                    });
+                } else {
+                    document.getElementById('axesInfo').textContent = 'Static font';
+                    axesControls.innerHTML = '<p style="color:var(--text-dim)">Static font - single master</p>';
+                    selectedMasters = {};
+                    debugText += 'No variable axes found.\n';
+                }
+
+                debugBox.textContent = debugText;
+                debugBox.classList.remove('hidden');
+
+                fontInfo.classList.remove('hidden');
+                dropZone.classList.add('loaded');
+                dropZone.innerHTML = `<p>✓ ${name}</p><p style="font-size:0.9rem;color:var(--text-dim)">Click to change</p>`;
+
+                requestAnimationFrame(updateMasters);
+                exportBtn.disabled = false;
+
+            } catch (err) {
+                alert('Error: ' + err.message);
+                console.error(err);
+            }
+        }
+
+        function getAxisName(tag) {
+            return { wght: 'Weight', wdth: 'Width', opsz: 'Optical Size', slnt: 'Slant', ital: 'Italic' }[tag] || tag;
+        }
+
+        function getIncludedAxes() {
+            return fontAxes.filter(axis => {
+                const cb = document.querySelector(`.axis-include[data-axis="${axis.tag}"]`);
+                return cb ? cb.checked : true;
+            });
+        }
+
+        function updateMasters() {
+            selectedMasters = {};
+            const includedAxes = getIncludedAxes();
+
+            includedAxes.forEach(axis => {
+                const tag = axis.tag;
+                const values = new Set();
+
+                document.querySelectorAll(`input[type="checkbox"][data-axis="${tag}"]:checked:not(.axis-include)`).forEach(cb => {
+                    values.add(parseFloat(cb.dataset.value));
+                });
+
+                const custom = document.getElementById(`custom_${tag}`);
+                if (custom?.value.trim()) {
+                    custom.value.split(',').forEach(v => {
+                        const n = parseFloat(v.trim());
+                        if (!isNaN(n) && n >= axis.minValue && n <= axis.maxValue) values.add(n);
+                    });
+                }
+
+                // If a value is above the axis max, replace it with the max
+                let arr = [...values].map(v => v > axis.maxValue ? axis.maxValue : v);
+                // Remove duplicates
+                arr = [...new Set(arr)].sort((a,b) => a-b);
+                selectedMasters[tag] = arr;
+            });
+
+            updatePreview();
+            updateStats();
+        }
+
+        // =====================================================================
+        // Preview - uses fontkit getVariation() for accurate variable rendering
+        // =====================================================================
+        function updatePreview() {
+            const includedAxes = getIncludedAxes();
+            if (!currentFont || includedAxes.length === 0) {
+                previewSection.innerHTML = '<p style="color:var(--text-dim)">No variable axes included</p>';
+                return;
+            }
+
+            const axis = includedAxes[0];
+            const masters = selectedMasters[axis.tag] || [];
+
+            if (masters.length === 0) {
+                previewSection.innerHTML = '<p style="color:var(--text-dim)">Select masters</p>';
+                return;
+            }
+
+            let html = '';
+            masters.slice(0, 4).forEach(val => {
+                html += `
+                    <div class="preview-item">
+                        <canvas class="preview-canvas" data-axis="${axis.tag}" data-value="${val}"></canvas>
+                        <div class="preview-label">${axis.name}: ${val}</div>
+                    </div>
+                `;
+            });
+            previewSection.innerHTML = html;
+
+            requestAnimationFrame(() => {
+                document.querySelectorAll('.preview-canvas').forEach(canvas => {
+                    renderPreview(canvas, canvas.dataset.axis, parseFloat(canvas.dataset.value));
+                });
+            });
+        }
+
+        function renderPreview(canvas, axisTag, axisValue) {
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * 2;
+            canvas.height = rect.height * 2;
+            ctx.scale(2, 2);
+
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, rect.width, rect.height);
+
+            // Get a font instance at the requested variation
+            const variation = {};
+            fontAxes.forEach(a => {
+                variation[a.tag] = a.tag === axisTag ? axisValue : a.defaultValue;
+            });
+
+            let fontInstance;
+            try {
+                fontInstance = currentFont.getVariation(variation);
+            } catch (e) {
+                fontInstance = currentFont;
+            }
+
+            const text = 'Ag';
+            const fontSize = 60;
+            const upem = fontInstance.unitsPerEm;
+            const scale = fontSize / upem;
+
+            // Layout text to get glyphs with proper variation paths
+            const run = fontInstance.layout(text);
+            const glyphs = run.glyphs;
+            const positions = run.positions;
+
+            // Check for invalid glyph data (NaN) which can happen at axis extremes
+            let hasNaN = false;
+            for (const glyph of glyphs) {
+                if (glyph && glyph.path && glyph.path.commands) {
+                    for (const cmd of glyph.path.commands) {
+                        const a = cmd.args || [];
+                        for (let ai = 0; ai < a.length; ai++) {
+                            if (!isFinite(a[ai])) {
+                                hasNaN = true;
+                                break;
+                            }
+                        }
+                        if (hasNaN) break;
+                    }
+                }
+                if (hasNaN) break;
+            }
+
+            if (hasNaN) {
+                ctx.fillStyle = 'rgba(255, 100, 100, 0.8)';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = 'bold 20px sans-serif';
+                ctx.fillText('Invalid', rect.width / 2, rect.height / 2 - 10);
+                ctx.font = '14px sans-serif';
+                ctx.fillText('Glyph Data', rect.width / 2, rect.height / 2 + 10);
+                return;
+            }
+
+            // Calculate total width for centering
+            let totalWidth = 0;
+            for (let i = 0; i < glyphs.length; i++) {
+                totalWidth += (positions[i].xAdvance) * scale;
+            }
+
+            // Estimate text height from first glyph bbox
+            let textHeight = fontSize * 0.7; // fallback
+            if (glyphs[0] && glyphs[0].bbox) {
+                const bbox = glyphs[0].bbox;
+                textHeight = (bbox.maxY - bbox.minY) * scale;
+            }
+
+            const startX = (rect.width - totalWidth) / 2;
+            const startY = (rect.height + textHeight) / 2;
+
+            ctx.save();
+            ctx.translate(startX, startY);
+            ctx.fillStyle = '#fff';
+
+            let x = 0;
+            for (let i = 0; i < glyphs.length; i++) {
+                const glyph = glyphs[i];
+                const path = glyph.path;
+
+                if (path && path.commands) {
+                    ctx.save();
+                    ctx.translate(x, 0);
+                    ctx.scale(scale, -scale); // Flip Y for font coordinates
+
+                    ctx.beginPath();
+                    for (const cmd of path.commands) {
+                        switch (cmd.command) {
+                            case 'moveTo':
+                                ctx.moveTo(cmd.args[0], cmd.args[1]); break;
+                            case 'lineTo':
+                                ctx.lineTo(cmd.args[0], cmd.args[1]); break;
+                            case 'quadraticCurveTo':
+                                ctx.quadraticCurveTo(cmd.args[0], cmd.args[1], cmd.args[2], cmd.args[3]); break;
+                            case 'bezierCurveTo':
+                                ctx.bezierCurveTo(cmd.args[0], cmd.args[1], cmd.args[2], cmd.args[3], cmd.args[4], cmd.args[5]); break;
+                            case 'closePath':
+                                ctx.closePath(); break;
+                        }
+                    }
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                x += positions[i].xAdvance * scale;
+            }
+
+            ctx.restore();
+        }
+
+        // =====================================================================
+        // Stats
+        // =====================================================================
+        function updateStats() {
+            const chars = [...new Set(charsetInput.value.split(''))];
+            const includedAxes = getIncludedAxes();
+            const numMasters = includedAxes.length > 0
+                ? Object.values(selectedMasters).reduce((p, arr) => p * (arr.length || 1), 1)
+                : 1;
+
+            document.getElementById('statChars').textContent = chars.length;
+            document.getElementById('statMasters').textContent = numMasters;
+            document.getElementById('statCommands').textContent = (chars.length * numMasters * 50).toLocaleString();
+
+            const sizeKB = (chars.length * numMasters * 0.5);
+            document.getElementById('statSize').textContent = sizeKB < 1000 ? `${sizeKB.toFixed(0)} KB` : `${(sizeKB/1024).toFixed(1)} MB`;
+        }
+
+        // =====================================================================
+        // Export - uses fontkit getVariation() for proper per-master path data
+        // =====================================================================
+        exportBtn.addEventListener('click', exportFont);
+
+        // Cartesian product of arrays for multi-axis master combinations
+        function getCartesianProduct(arrays) {
+            if (!arrays || arrays.length === 0) return [[]];
+            return arrays.reduce((a, b) =>
+                a.flatMap(x => b.map(y => [...x, y])),
+                [[]]
+            );
+        }
+
+        async function exportFont() {
+            if (!currentFont) return;
+
+            const chars = [...new Set(charsetInput.value.split(''))];
+            const upem = currentFont.unitsPerEm;
+
+            // Build master list with cartesian product of included axes only
+            const includedAxes = getIncludedAxes();
+            const masterList = [];
+            if (includedAxes.length > 0) {
+                const masterValuesPerAxis = includedAxes.map(axis =>
+                    (selectedMasters[axis.tag] && selectedMasters[axis.tag].length > 0)
+                        ? selectedMasters[axis.tag]
+                        : [axis.defaultValue]
+                );
+                const combinations = getCartesianProduct(masterValuesPerAxis);
+
+                combinations.forEach(combo => {
+                    const variation = {};
+                    combo.forEach((value, index) => {
+                        variation[includedAxes[index].tag] = value;
+                    });
+                    // Set excluded axes to their default values
+                    fontAxes.forEach(axis => {
+                        if (!variation.hasOwnProperty(axis.tag)) {
+                            variation[axis.tag] = axis.defaultValue;
+                        }
+                    });
+                    masterList.push(variation);
+                });
+            } else {
+                masterList.push({});
+            }
+
+            progressContainer.classList.remove('hidden');
+            exportBtn.disabled = true;
+
+            const fontData = {
+                fontName: currentFont.fullName || currentFont.familyName || 'Unknown',
+                unitsPerEm: upem,
+                axes: includedAxes.map(a => ({
+                    tag: a.tag, name: a.name,
+                    min: a.minValue, max: a.maxValue, default: a.defaultValue
+                })),
+                masters: masterList.map(m => {
+                    // Only include included axis tags in the master key
+                    const includedTags = new Set(includedAxes.map(a => a.tag));
+                    const keyEntries = Object.entries(m).filter(([k]) => includedTags.has(k));
+                    return {
+                        key: keyEntries.map(([k,v]) => `${k}:${v}`).join(',') || 'default',
+                        variation: m
+                    };
+                }),
+                glyphs: {}
+            };
+
+            let processed = 0;
+            const skippedMasters = new Set();
+            const correctedMasters = new Map();
+
+            // Helper to get axis info by tag
+            function getAxisByTag(tag) {
+                return fontAxes.find(a => a.tag === tag);
+            }
+
+            // Helper to get axis step (default 1, or 100 for wght/wdth)
+            function getAxisStep(axis) {
+                if (!axis) return 1;
+                if (axis.tag === 'wght' || axis.tag === 'wdth') return 100;
+                return 1;
+            }
+
+            for (const char of chars) {
+                const glyphData = { char, unicode: char.charCodeAt(0), masters: {} };
+
+                const includedTags = new Set(includedAxes.map(a => a.tag));
+                for (const master of masterList) {
+                    let masterKey = Object.entries(master).filter(([k]) => includedTags.has(k)).map(([k,v]) => `${k}:${v}`).join(',') || 'default';
+                    let usedMaster = { ...master };
+                    let fontInstance;
+                    let run, glyph;
+                    let hasNaN = false;
+                    let triedCorrection = false;
+
+                    // Try original master value first
+                    try {
+                        fontInstance = Object.keys(usedMaster).length > 0
+                            ? currentFont.getVariation(usedMaster)
+                            : currentFont;
+                    } catch (e) {
+                        fontInstance = currentFont;
+                    }
+                    run = fontInstance.layout(char);
+                    glyph = run.glyphs[0];
+
+                    // Check for NaN in raw path args before converting
+                    if (glyph && glyph.path && glyph.path.commands) {
+                        for (const cmd of glyph.path.commands) {
+                            const a = cmd.args || [];
+                            for (let ai = 0; ai < a.length; ai++) {
+                                if (!isFinite(a[ai])) { hasNaN = true; break; }
+                            }
+                            if (hasNaN) break;
+                        }
+                    }
+
+                    // If invalid, try to correct by lowering axis values
+                    if (hasNaN && Object.keys(master).length > 0) {
+                        let corrected = false;
+                        let newMaster = { ...master };
+                        for (const [tag, value] of Object.entries(master)) {
+                            const axis = getAxisByTag(tag);
+                            if (!axis) continue;
+                            let step = getAxisStep(axis);
+                            let testValue = value;
+                            while (testValue > axis.minValue) {
+                                testValue -= step;
+                                if (testValue < axis.minValue) testValue = axis.minValue;
+                                newMaster[tag] = testValue;
+                                let testInstance;
+                                try {
+                                    testInstance = currentFont.getVariation(newMaster);
+                                } catch (e) {
+                                    testInstance = currentFont;
+                                }
+                                let testRun = testInstance.layout(char);
+                                let testGlyph = testRun.glyphs[0];
+                                let testNaN = false;
+                                if (testGlyph && testGlyph.path && testGlyph.path.commands) {
+                                    for (const cmd of testGlyph.path.commands) {
+                                        const a = cmd.args || [];
+                                        for (let ai = 0; ai < a.length; ai++) {
+                                            if (!isFinite(a[ai])) { testNaN = true; break; }
+                                        }
+                                        if (testNaN) break;
+                                    }
+                                }
+                                if (!testNaN) {
+                                    usedMaster = { ...newMaster };
+                                    masterKey = Object.entries(usedMaster).map(([k,v]) => `${k}:${v}`).join(',') || 'default';
+                                    fontInstance = testInstance;
+                                    run = testRun;
+                                    glyph = testGlyph;
+                                    corrected = true;
+                                    correctedMasters.set(Object.entries(master).map(([k,v])=>`${k}:${v}`).join(',') || 'default', masterKey);
+                                    break;
+                                }
+                                if (testValue === axis.minValue) break;
+                            }
+                            if (corrected) break;
+                        }
+                        // If still invalid, skip
+                        if (!corrected) {
+                            skippedMasters.add(Object.entries(master).map(([k,v])=>`${k}:${v}`).join(',') || 'default');
+                            continue;
+                        }
+                        triedCorrection = true;
+                    } else if (hasNaN) {
+                        skippedMasters.add(masterKey);
+                        continue;
+                    }
+
+                    // Now, if valid, export as usual
+                    const commands = [];
+                    if (glyph && glyph.path && glyph.path.commands) {
+                        for (const cmd of glyph.path.commands) {
+                            // fontkit y-axis is up; negate y to match opentype.js screen convention (y-down)
+                            const a = cmd.args || [];
+                            switch (cmd.command) {
+                                case 'moveTo':
+                                    commands.push([0, rnd(a[0]/upem), rnd(-a[1]/upem)]); break;
+                                case 'lineTo':
+                                    commands.push([1, rnd(a[0]/upem), rnd(-a[1]/upem)]); break;
+                                case 'quadraticCurveTo':
+                                    commands.push([2, rnd(a[0]/upem), rnd(-a[1]/upem), rnd(a[2]/upem), rnd(-a[3]/upem)]); break;
+                                case 'bezierCurveTo':
+                                    commands.push([3, rnd(a[0]/upem), rnd(-a[1]/upem), rnd(a[2]/upem), rnd(-a[3]/upem), rnd(a[4]/upem), rnd(-a[5]/upem)]); break;
+                                case 'closePath':
+                                    commands.push([4]); break;
+                            }
+                        }
+                    }
+
+                    // Use advanceWidth from glyph, or xAdvance from layout position
+                    const advance = glyph && (glyph.advanceWidth || (run.positions && run.positions[0] && run.positions[0].xAdvance)) || upem * 0.5;
+
+                    glyphData.masters[masterKey] = {
+                        advance: rnd(advance / upem),
+                        commands
+                    };
+                }
+
+                if (Object.keys(glyphData.masters).length > 0) {
+                    fontData.glyphs[char] = glyphData;
+                }
+
+                processed++;
+                progressFill.style.width = `${(processed/chars.length)*100}%`;
+                progressText.textContent = `${processed}/${chars.length}: ${char}`;
+
+                if (processed % 10 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+            }
+
+            const json = JSON.stringify(fontData);
+            const blob = new Blob([json], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${fontData.fontName.replace(/[^a-zA-Z0-9]/g,'_')}_variable.json`;
+            a.click();
+
+            progressContainer.classList.add('hidden');
+            exportBtn.disabled = false;
+
+            let msg = `Exported!\nSize: ${(json.length/1024).toFixed(1)} KB\nGlyphs: ${Object.keys(fontData.glyphs).length}\nMasters: ${masterList.length}`;
+            if (skippedMasters.size > 0) {
+                msg += `\n\nWARNING: ${skippedMasters.size} master(s) produced invalid data and were skipped:\n${[...skippedMasters].join('\n')}`;
+            }
+            if (correctedMasters.size > 0) {
+                msg += `\n\nSome masters were automatically corrected to lower valid values:\n`;
+                correctedMasters.forEach((corrected, original) => {
+                    msg += `  ${original} → ${corrected}\n`;
+                });
+            }
+            alert(msg);
+        }
+
+        function rnd(n) { return Math.round(n * 10000) / 10000; }
+
+        updateStats();
+    </script>
+</body>
+</html>
